@@ -73,6 +73,8 @@ export class Pipeline {
       void main(){
         float d = texture2D(tDepth, vUv).x;
         vec3 c = texture2D(tColor, vUv).rgb;
+        // a surface seen exactly edge-on can shade to an undefined pixel, which every blur after this would spread
+        c = (any(isnan(c)) || any(isinf(c))) ? vec3(0.0) : clamp(c, 0.0, 6e4);
         // contact occlusion weighs on the dim, ambient-lit parts more than on surfaces in the sun
         float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
         float ao = texture2D(tAO, vUv).r;

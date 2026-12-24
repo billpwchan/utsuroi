@@ -127,7 +127,8 @@ export class Post {
         vec2 dv = vUv - uSun; dv.x *= uAspect;
         vec3 c = texture2D(tScene, vUv).rgb;
         float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-        gl_FragColor = vec4(c * sky * smoothstep(0.6, 0.0, length(dv)) / (1.0 + l * 0.2), 1.0);
+        // not multiplied by the sky mask: an undefined pixel times nothing is still undefined, and the blur draws it into a bar
+        gl_FragColor = vec4(sky > 0.5 ? c * smoothstep(0.6, 0.0, length(dv)) / (1.0 + l * 0.2) : vec3(0.0), 1.0);
       }`,
       { tScene: { value: null }, tDepth: { value: null }, uSun: { value: new THREE.Vector2() }, uAspect: { value: 1 } }
     );
