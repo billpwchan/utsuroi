@@ -25,6 +25,8 @@ fi
 R=/srv/sites/utsuroi
 
 npm run build
+# the first file down is a stopwatch for the line (src/core/line.js), so it travels at its real size
+node scripts/press.mjs dist assets/lm/probes.bin
 PREV=$(ssh -i "$KEY" "$HOST" "sudo install -d -o root -g root -m 0755 $R/releases && (readlink -e $R/current || true)")
 # Sent straight into the new release with the previous one as the basis: unchanged files (same content and mtime)
 # become hard links into it and changed ones travel as deltas, so nothing is staged on the host.

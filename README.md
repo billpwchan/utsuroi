@@ -161,6 +161,7 @@ You don't need any of this to run or change the site. The scripts are here so th
 | `scripts/fetch-assets.mjs` | Poly Haven and ambientCG textures and rocks → KTX2 (needs [`basisu`](https://github.com/BinomialLLC/basis_universal)) |
 | `scripts/sketchfab.sh`, `scripts/models.mjs` | Sketchfab downloads → web glTF: welded, simplified, meshopt, KTX2 |
 | `scripts/slim.mjs` | runs inside `npm run build`: cuts the largest level off each KTX2 map, also inside the models, for the light copies |
+| `scripts/press.mjs` | Brotli copies of the finished build, which the live server sends instead of the originals |
 | `scripts/bake.mjs`, `twigs.mjs`, `stamps.mjs` | foliage atlases and leaf stamps from the specimen scans |
 | `scripts/lightmap/bake.sh` | the house's baked light: export, Cycles, OIDN, encode (Blender, tested with 5.2; about 35 GPU minutes) |
 | `scripts/shot.mjs`, `scripts/perf.mjs` | headed screenshots, and frame times as p50 / p95 / p99 |
