@@ -27,6 +27,7 @@ if (direct) ui.skip();
 // a scene that cannot start says so on the sheet instead of drawing it for ever; one that gets there after all takes it back
 const failed = (e) => {
   if (performance.getEntriesByName('ready').length || document.getElementById('sorry')) return;
+  document.querySelector('#load svg')?.style.setProperty('opacity', '0.15');
   document.getElementById('load')?.insertAdjacentHTML('beforeend', `<div id="sorry" style="position:absolute;top:5vh;width:100%;box-sizing:border-box;padding:0 8vw;text-align:center;font:15px/1.9 serif">${sorry(e)}</div>`);
 };
 addEventListener('error', (e) => e.error && failed(e.error));
@@ -280,6 +281,7 @@ if (import.meta.env.DEV) window.__ut.bakeExport = async () => (await import('./d
 // the world renders behind the sheet from here on, so every shader is warm before it is revealed
 requestAnimationFrame(frame);
 document.getElementById('sorry')?.remove();
+document.querySelector('#load svg')?.style.removeProperty('opacity');
 performance.mark('ready');
 if (direct) performance.mark('in');
 else {

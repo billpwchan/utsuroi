@@ -5,7 +5,7 @@
 // (with the way to the source beside it).
 import './ui.css';
 import { buildPlan } from './plan.js';
-import { TITLE, COPY, SEASONS, PLACES, CREDITS, COLOPHON, REPO } from './copy.js';
+import { TITLE, COPY, SEASONS, PLACES, CREDITS, COLOPHON, REPO, WORLDS } from './copy.js';
 
 const $ = (tag, cls, html) => {
   const e = document.createElement(tag);
@@ -48,7 +48,8 @@ export class UI {
     const tb = $('div', 'titleblock');
     tb.innerHTML = `
       <div class="tb-row tb-title"><span class="jp v">${TITLE.jp}</span><div class="tb-names"><b>${TITLE.en}</b><i>${TITLE.sub}</i><em>${TITLE.subJa}</em></div></div>
-      <div class="tb-row tb-meta"><span>京都 · 北山</span><span>1 : 250</span><button class="colo-open" type="button">Credits</button><a class="colo-open" href="${REPO}" target="_blank" rel="noopener">GitHub</a><span class="pct">000</span></div>`;
+      <div class="tb-row tb-meta"><span>京都 · 北山</span><span>1 : 250</span><button class="colo-open" type="button">Credits</button><a class="colo-open" href="${REPO}" target="_blank" rel="noopener">GitHub</a><span class="pct">000</span></div>
+      <div class="tb-row tb-meta tb-worlds"><span>別天地</span><a class="colo-open" href="${WORLDS}" target="_blank" rel="noopener">Other worlds</a></div>`;
     L.appendChild(tb);
     tb.querySelector('.colo-open').addEventListener('click', () => this.setColophon(true));
     this.pct = tb.querySelector('.pct');
@@ -277,7 +278,9 @@ export class UI {
     const colo = $('button', 'colo-link', '<span class="jp">奥付</span>Credits');
     colo.type = 'button';
     colo.addEventListener('click', () => this.setColophon(true));
-    corner.append(src, colo);
+    const worlds = $('a', 'colo-link', '<span class="jp">別天地</span>Other worlds');
+    Object.assign(worlds, { href: WORLDS, target: '_blank', rel: 'noopener' });
+    corner.append(src, worlds, colo);
     R.appendChild(corner);
 
     this.bindInput();

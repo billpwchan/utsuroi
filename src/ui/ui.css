@@ -81,6 +81,7 @@ button:focus-visible, a:focus-visible { outline: 1px solid var(--shu); outline-o
 .tb-names i { font: italic 500 17px/1.3 var(--en); color: var(--paper2); }
 .tb-names em { font: 400 12px/1.6 var(--jp); font-style: normal; color: var(--paper3); letter-spacing: 0.14em; }
 .tb-meta { display: flex; justify-content: space-between; border-top: 1px solid var(--hair); padding-top: 10px; font: 400 10px var(--mono); letter-spacing: 0.24em; color: var(--paper2); }
+.tb-worlds { margin-top: 10px; }
 .tb-meta .pct { color: var(--shu); font-variant-numeric: tabular-nums; }
 
 #load .enter {
