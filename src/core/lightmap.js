@@ -3,6 +3,7 @@
 // and shelf-packed into a shared atlas. Blender bakes into that atlas offline (scripts/lightmap/); the page decodes
 // the maps and uses them in place of the visibility volume on those surfaces.
 import * as THREE from 'three';
+import { probeData } from './line.js';
 
 export const LM_SKIP = new Set(['tile', 'tileShadow', 'tileRidge', 'glass', 'dark', 'ember', 'lampPaper']);
 export const LM_W = 4096, LM_H = 4096;
@@ -202,7 +203,7 @@ export function signature(meshes) {
 
 // swap each receiver onto a lightmapped twin of its material and load the bake; a bake made from another build of
 // the house is refused, and those surfaces keep the visibility volume
-export async function applyLightmap(meshes, layout, { U, tex, lightmapVariant }) {
+export async function applyLightmap(meshes, layout, { U, tex, lightmapVariant, hours }) {
   let info;
   try {
     info = await (await fetch('./assets/lm/lm.json')).json();
@@ -214,12 +215,14 @@ export async function applyLightmap(meshes, layout, { U, tex, lightmapVariant })
     console.warn('[ut] lightmap is from another build of the house', info.signature, layout.signature);
     return null;
   }
-  const load = (name) => {
-    const t = tex(`./assets/lm/${name}.ktx2`, false, false, false, 2);
+  const load = (name, late) => {
+    const t = tex(`./assets/lm/${name}.ktx2`, false, false, false, 2, late);
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
     return t;
   };
-  const maps = { sky: load('sky'), lamp: load('lamp'), sun: info.sun.map(([h]) => load(`sun_${h}`)) };
+  // the walk begins at `hours`: the two baked suns round it are needed now, the rest of the day can follow
+  const first = sunBefore(info.sun, hours);
+  const maps = { sky: load('sky'), lamp: load('lamp'), sun: info.sun.map(([h], i) => load(`sun_${h}`, i !== first && i !== first + 1)) };
   U.tLmSky.value = maps.sky;
   U.tLmLamp.value = maps.lamp;
   U.uLmR.value.set(info.range.sky[0], info.range.sky[1], info.range.lamp[0], info.range.lamp[1]);
@@ -227,7 +230,7 @@ export async function applyLightmap(meshes, layout, { U, tex, lightmapVariant })
   if (info.probes) {
     const P = info.probes, [nx, ny, nz] = P.n, nb = P.bases.length, len = nx * ny * nz * nb * 4;
     // the file holds the red, green and blue blocks in turn, each its bases in turn: one texture, three times as deep
-    const buf = await (await fetch('./assets/lm/probes.bin')).arrayBuffer();
+    const buf = await probeData();
     const t = new THREE.Data3DTexture(new Uint8Array(buf, 0, len * 3), nx, ny, nz * nb * 3);
     t.format = THREE.RGBAFormat;
     t.minFilter = t.magFilter = THREE.LinearFilter;
@@ -252,16 +255,23 @@ export async function applyLightmap(meshes, layout, { U, tex, lightmapVariant })
   return { info, maps, probes };
 }
 
-// pick the two baked sun hours either side of now
+// the last baked sun at or before `hours` that has another after it
+function sunBefore(s, hours) {
+  let i = 0;
+  while (i < s.length - 2 && hours > s[i + 1][0]) i++;
+  return i;
+}
+
+// pick the two baked sun hours either side of now; one still on its way is stood in for by its nearest neighbour
 export function updateLightmap(lm, U, hours, sunCol, keyIsSun) {
   if (!lm) return;
   const s = lm.info.sun;
-  let i = 0;
-  while (i < s.length - 2 && hours > s[i + 1][0]) i++;
-  const [ha, ra] = s[i], [hb, rb] = s[i + 1];
+  const i = sunBefore(s, hours), here = (k) => lm.maps.sun[k]?.mipmaps.length > 0;
+  const near = (k) => { for (let d = 0; d < s.length; d++) { if (here(k - d)) return k - d; if (here(k + d)) return k + d; } return k; };
+  const a = near(i), b = near(i + 1), [ha] = s[i], [hb] = s[i + 1], ra = s[a][1], rb = s[b][1];
   const t = Math.min(1, Math.max(0, (hours - ha) / (hb - ha)));
-  U.tLmSunA.value = lm.maps.sun[i];
-  U.tLmSunB.value = lm.maps.sun[i + 1];
+  U.tLmSunA.value = lm.maps.sun[a];
+  U.tLmSunB.value = lm.maps.sun[b];
   U.uLmSunT.value = t;
   U.uLmRS.value.set(ra[0], ra[1], rb[0], rb[1]);
   if (lm.probes) {

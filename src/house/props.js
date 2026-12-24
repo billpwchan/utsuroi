@@ -158,13 +158,14 @@ export function createProps(house, materials) {
     ceramicDark: (() => { const m = new THREE.MeshStandardMaterial({ color: 0x2a2421, roughness: 0.32 }); patch(m, { key: 'ceramicDark' }); return m; })(),
     ceramicPale: (() => { const m = new THREE.MeshStandardMaterial({ color: 0xd9d2c4, roughness: 0.28 }); patch(m, { key: 'ceramicPale' }); return m; })(),
     celadon: (() => { const m = new THREE.MeshStandardMaterial({ color: 0x8fa596, roughness: 0.22 }); patch(m, { key: 'celadon' }); return m; })(),
-    // the scrolls, photographed in their mountings (The Met, open access): paper and silk, matt
-    scroll: (() => { const m = new THREE.MeshStandardMaterial({ map: tex('./assets/tex/scroll_morikage_c.ktx2', true, false), roughness: 0.78 }); patch(m, { key: 'scroll' }); return m; })(),
-    scrollTea: (() => { const m = new THREE.MeshStandardMaterial({ map: tex('./assets/tex/scroll_ikkyu_c.ktx2', true, false), roughness: 0.78 }); patch(m, { key: 'scrollTea' }); return m; })(),
+    // the scrolls, photographed in their mountings (The Met, open access): paper and silk, matt. They and the gold
+    // screen hang indoors, some way along the walk, so a slow line may bring them late
+    scroll: (() => { const m = new THREE.MeshStandardMaterial({ map: tex('./assets/tex/scroll_morikage_c.ktx2', true, false, true, 0, true), roughness: 0.78 }); patch(m, { key: 'scroll' }); return m; })(),
+    scrollTea: (() => { const m = new THREE.MeshStandardMaterial({ map: tex('./assets/tex/scroll_ikkyu_c.ktx2', true, false, true, 0, true), roughness: 0.78 }); patch(m, { key: 'scrollTea' }); return m; })(),
     // Ogata Kōrin's Irises at Yatsuhashi (after 1709), photographed: only the leaf is metal; the malachite and
     // azurite on top of it are matt
     screen: (() => {
-      const m = new THREE.MeshStandardMaterial({ map: tex('./assets/tex/byobu_korin_c.ktx2', true, false), roughness: 0.5, metalness: 1.0 });
+      const m = new THREE.MeshStandardMaterial({ map: tex('./assets/tex/byobu_korin_c.ktx2', true, false, true, 0, true), roughness: 0.5, metalness: 1.0 });
       patch(m, { key: 'byobu', hooks: { normal: /* glsl */ `
         {
           vec3 c = diffuseColor.rgb;

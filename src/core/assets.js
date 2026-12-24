@@ -3,6 +3,7 @@
 // they are flipped when encoded, since a compressed texture cannot be flipped on upload.
 import * as THREE from 'three';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
+import { slow, slimUrl } from './line.js';
 
 const loader = new THREE.TextureLoader();
 let ktx2 = null;
@@ -12,15 +13,20 @@ let pending = 0, done = 0;
 let settle = null;
 const tick = () => { done++; if (done >= pending && settle) { settle(); settle = null; } };
 export const progress = { get value() { return pending ? done / pending : 1; } };
+// on a slow line the maps asked for as `late` wait until the sheet has opened; their stand-ins hold the place
+let waiting = [];
+export function bringLate() { const w = waiting; waiting = null; w?.forEach((go) => go()); }
 export const loaded = () => (done >= pending ? Promise.resolve() : new Promise((r) => { settle = r; }));
 
 export function setAnisotropy(a) { aniso = a; }
 export function setRenderer(r) { ktx2 = new KTX2Loader().setTranscoderPath('./basis/').detectSupport(r); }
 
-export function tex(path, srgb = false, repeat = true, flipY = true, levels = 0) {
+export function tex(path, srgb = false, repeat = true, flipY = true, levels = 0, late = false) {
   const key = path + srgb + flipY + levels;
   if (cache.has(key)) return cache.get(key);
-  pending++;
+  late = late && slow && waiting !== null;
+  if (!late) pending++;
+  const arrived = late ? () => {} : tick;
   let t;
   if (path.endsWith('.ktx2')) {
     // a stand-in the materials can hold now; it is not uploaded until the transcoded levels arrive. Levels live on
@@ -29,7 +35,7 @@ export function tex(path, srgb = false, repeat = true, flipY = true, levels = 0)
     const copies = [t];
     const clone = function () { const c = new THREE.CompressedTexture([], 0, 0).copy(this); c.clone = clone; copies.push(c); return c; };
     t.clone = clone;
-    ktx2.load(path, (k) => {
+    const load = () => ktx2.load(slimUrl(path), (k) => {
       // levels: keep only the first few mips (lightmap charts would bleed into each other further down)
       const mips = levels ? k.mipmaps.slice(0, levels) : k.mipmaps;
       for (const c of copies) {
@@ -38,8 +44,10 @@ export function tex(path, srgb = false, repeat = true, flipY = true, levels = 0)
         c.generateMipmaps = false;
         c.needsUpdate = true;
       }
-      tick();
-    }, undefined, () => { tick(); console.warn('[ut] missing', path); });
+      arrived();
+    }, undefined, () => { arrived(); console.warn('[ut] missing', path); });
+    if (late) waiting.push(load);
+    else load();
     t.flipY = false;
   } else {
     t = loader.load(path, tick, undefined, () => { tick(); console.warn('[ut] missing', path); });
@@ -102,7 +110,7 @@ export async function loadGLB(name) {
   }
   pending++;
   try {
-    const g = await gltfLoader.loadAsync(`./assets/glb/${name}.glb`);
+    const g = await gltfLoader.loadAsync(slimUrl(`./assets/glb/${name}.glb`));
     g.scene.updateMatrixWorld(true);
     return g.scene;
   } finally {

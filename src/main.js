@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Pipeline } from './core/pipeline.js';
 import { U, lightmapVariant } from './core/shared.js';
-import { setAnisotropy, setRenderer, progress, loaded, tex } from './core/assets.js';
+import { setAnisotropy, setRenderer, progress, loaded, bringLate, tex } from './core/assets.js';
+import { timeLine, rememberLine } from './core/line.js';
 import { bakeVisibility } from './core/bake.js';
 import { lightmapMeshes, layoutLightmap, applyLightmap, updateLightmap } from './core/lightmap.js';
 import { Environment } from './env/environment.js';
@@ -87,6 +88,7 @@ function fitFarShadow() {
 // drawn before the first frame: until its map exists, every lit shader would sample nothing through a shadow sampler
 fitFarShadow();
 
+await timeLine();
 const mats = makeMaterials();
 const house = new House(mats).build();
 scene.add(house.group);
@@ -141,11 +143,13 @@ console.log('[ut] bake outer', (performance.now() - t1).toFixed(0), 'ms', visOut
 U.tVisOut.value = visOut.sky;
 U.uVolOutMin.value.set(visOut.min.x, visOut.min.y, visOut.min.z, visOut.dims[2]);
 U.uVolOutInv.value.set(1 / visOut.size.x, 1 / visOut.size.y, 1 / visOut.size.z);
-const lm = params.has('nolm') ? null : await applyLightmap(lmMeshes, lmLayout, { U, tex, lightmapVariant });
+const lm = params.has('nolm') ? null : await applyLightmap(lmMeshes, lmLayout, { U, tex, lightmapVariant, hours: +(params.get('h') || STOPS[0].h) });
 // the sheet stays up until every map has arrived, so nothing is revealed half-textured
 await loaded();
 clearInterval(loading);
 ui.progress(1);
+rememberLine();
+bringLate();
 
 const controls = (window.__ctl = new OrbitControls(camera, canvas));
 controls.target.set(-6, 1.5, 0);

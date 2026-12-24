@@ -113,7 +113,7 @@ Measured at 1920 × 1080 at 2× on an Apple M4 Max in Chrome, over the whole wal
 - p99 reaches about 33 ms during the opening and fast scrolls, while textures upload;
 - the render scale averages 0.84 of full size. A reduced frame is upsampled with a Catmull-Rom filter and sharpened in step with the scale.
 
-Textures are KTX2, transcoded to BC7 or ASTC on the GPU, and geometry is meshopt-compressed. A first visit downloads about 160 MB.
+Textures are KTX2, transcoded to BC7 or ASTC on the GPU, and geometry is meshopt-compressed. A first visit downloads about 160 MB; a line slower than about 60 Mbps and every phone get the same maps at half size, 80 MB before the sheet opens and the rest during the walk.
 
 ```mermaid
 flowchart LR
@@ -160,6 +160,7 @@ You don't need any of this to run or change the site. The scripts are here so th
 |---|---|
 | `scripts/fetch-assets.mjs` | Poly Haven and ambientCG textures and rocks → KTX2 (needs [`basisu`](https://github.com/BinomialLLC/basis_universal)) |
 | `scripts/sketchfab.sh`, `scripts/models.mjs` | Sketchfab downloads → web glTF: welded, simplified, meshopt, KTX2 |
+| `scripts/slim.mjs` | runs inside `npm run build`: cuts the largest level off each KTX2 map, also inside the models, for the light copies |
 | `scripts/bake.mjs`, `twigs.mjs`, `stamps.mjs` | foliage atlases and leaf stamps from the specimen scans |
 | `scripts/lightmap/bake.sh` | the house's baked light: export, Cycles, OIDN, encode (Blender, tested with 5.2; about 35 GPU minutes) |
 | `scripts/shot.mjs`, `scripts/perf.mjs` | headed screenshots, and frame times as p50 / p95 / p99 |
