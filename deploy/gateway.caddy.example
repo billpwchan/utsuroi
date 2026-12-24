@@ -25,7 +25,7 @@ utsuroi.example.com {
 			resp_headers delete
 		}
 	}
-	@notpage not path / /index.html
+	@notpage not path / /index.html /visit
 	log_skip @notpage
 	header {
 		X-Content-Type-Options nosniff
@@ -40,6 +40,9 @@ utsuroi.example.com {
 	header @assets Cache-Control "no-cache"
 	@html path / /index.html
 	header @html Cache-Control "no-cache"
+	handle /visit {
+		respond 204
+	}
 	handle /healthz {
 		respond "ok" 200
 	}

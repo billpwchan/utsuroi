@@ -200,6 +200,8 @@ The garden is made of other people's work: about thirty scans and models from Sk
 
 The idea of walking a Japanese house through one day owes a debt to Meng To's [Seijaku](https://x.com/MengTo/status/2099898247959691523).
 
+The hosted site counts visits without cookies, ids or addresses: device type, seconds until the scene appeared, frame rate, and the error if it failed. A copy you host sends nothing.
+
 ## Licence
 
 The code is [MIT](LICENSE). The assets keep their own licences, listed in [CREDITS.md](CREDITS.md); most are CC0 or CC BY 4.0. One lantern is CC BY-NC-SA 4.0, so replace it before any commercial use. One more lantern, in the author's own build, is under the Sketchfab Standard licence. It is left out of this repository, and another scanned lantern stands in for it.

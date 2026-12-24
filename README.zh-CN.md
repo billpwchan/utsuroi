@@ -186,6 +186,8 @@ public/      构建好的资源：KTX2 纹理、meshopt glTF、烘焙光照
 
 在一天之中走过一座日式宅邸，这个想法受益于 Meng To 的 [Seijaku](https://x.com/MengTo/status/2099898247959691523)。
 
+线上的网站会数访问次数，不用 cookie，不记编号和地址：只有设备类型、几秒后看到画面、帧率，以及打不开时的报错。你自己部署的版本什么都不发。
+
 ## 许可
 
 代码采用 [MIT](LICENSE)。资源保留各自的许可，见 [CREDITS.md](CREDITS.md)，大多是 CC0 或 CC BY 4.0。其中一座石灯笼是 CC BY-NC-SA 4.0，商用前请替换。作者自己部署的版本里还有一座采用 Sketchfab Standard 许可的石灯笼，未收入本仓库，由另一座扫描石灯笼代替。

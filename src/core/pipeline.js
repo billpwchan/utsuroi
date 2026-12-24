@@ -1,6 +1,7 @@
 // Frame orchestration: shadow -> mirror -> opaque (MSAA) -> sky (half res, behind geometry) -> copy with sky fill
 // -> water and effects -> volumetric light -> bloom/adaptation -> composite. Owns the render scale governor.
 import * as THREE from 'three';
+import { Rescue } from './rescue.js';
 import { Post, mk } from './post.js';
 import { Volumetric } from '../fx/volumetric.js';
 import { SSAO } from '../fx/ssao.js';
@@ -97,6 +98,7 @@ export class Pipeline {
     this.ftCount = 0;
     this.cooldown = 2;
     this.lockScale = false;
+    this.rescue = new Rescue(this);
     this.probeWait = 2;
     this.clean = 0;
     this.lastProbe = -1e9;
@@ -143,7 +145,7 @@ export class Pipeline {
   // so the scale steps down on missed frames and, after a run of clean ones, probes back up; a probe that
   // costs frames doubles the wait before the next one and reaches half as far.
   govern(dtMs) {
-    if (this.lockScale) return;
+    if (this.lockScale || this.rescue.tick(dtMs)) return;
     this.clock += dtMs / 1000;
     // a lone long frame is a shader compile or a texture upload, not the scale; overload shows as a run of
     // missed vsyncs. Long frames are left out unless they come often

@@ -17,12 +17,20 @@ import { Journey, STOPS } from './journey/journey.js';
 import { createParticles } from './fx/particles.js';
 import { Sound } from './audio/sound.js';
 import { UI } from './ui/ui.js';
+import { sorry } from './core/sorry.js';
 
 const params = new URLSearchParams(location.search);
 // tools and deep links go straight in; everyone else sees the plan draw itself while the world loads
 const direct = params.has('skip') || params.has('orbit') || params.has('stop');
 const ui = new UI();
 if (direct) ui.skip();
+// a scene that cannot start says so on the sheet instead of drawing it for ever; one that gets there after all takes it back
+const failed = (e) => {
+  if (performance.getEntriesByName('ready').length || document.getElementById('sorry')) return;
+  document.getElementById('load')?.insertAdjacentHTML('beforeend', `<div id="sorry" style="position:absolute;top:5vh;width:100%;box-sizing:border-box;padding:0 8vw;text-align:center;font:15px/1.9 serif">${sorry(e)}</div>`);
+};
+addEventListener('error', (e) => e.error && failed(e.error));
+addEventListener('unhandledrejection', (e) => failed(e.reason));
 // bare frames for asset reviews
 if (params.has('clean')) document.documentElement.classList.add('clean');
 const loading = setInterval(() => ui.progress(0.04 + 0.86 * progress.value), 120);
@@ -271,8 +279,13 @@ window.__ut = { props, pipe, scene, camera, env, house, garden, controls, sky, U
 if (import.meta.env.DEV) window.__ut.bakeExport = async () => (await import('./dev/lmexport.js')).exportBake({ house, garden, lmMeshes, layout: lmLayout, lamps });
 // the world renders behind the sheet from here on, so every shader is warm before it is revealed
 requestAnimationFrame(frame);
-if (!direct) {
-  if (await ui.ready()) sound.start();
+document.getElementById('sorry')?.remove();
+performance.mark('ready');
+if (direct) performance.mark('in');
+else {
+  const withSound = await ui.ready();
+  performance.mark('in');
+  if (withSound) sound.start();
   ui.syncSound();
   await ui.open();
 }
