@@ -37,7 +37,7 @@ button:focus-visible, a:focus-visible { outline: 1px solid var(--shu); outline-o
 /* ------------------------------------------------------------------ loader: the sheet */
 #load {
   position: fixed; inset: 0; z-index: 50; background-color: var(--ink); color: var(--paper);
-  perspective: 1400px; perspective-origin: 50% 30%; overflow: hidden;
+  perspective: 1400px; perspective-origin: 50% 30%; overflow: hidden; cursor: pointer;
   transition: background-color 1.5s var(--ease) 0.15s;
 }
 #load::before {
@@ -97,7 +97,9 @@ button:focus-visible, a:focus-visible { outline: 1px solid var(--shu); outline-o
   position: absolute; left: 4.2vw; bottom: 5.5vh; display: flex; flex-direction: column; align-items: flex-start;
   opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity 0.9s var(--ease), transform 0.9s var(--ease);
 }
-#load.ready .enter { opacity: 1; transform: none; pointer-events: auto; }
+#load .enter { animation: door 1.2s var(--ease) 1.4s forwards; }
+@keyframes door { to { opacity: 1; transform: none; } }
+.enter.soon .go { border-color: transparent; padding-left: 0; }
 .enter .go {
   position: relative; display: flex; align-items: baseline; gap: 16px; padding: 15px 30px 15px 26px;
   border: 1px solid var(--paper3); overflow: hidden; transition: border-color 0.5s var(--ease), color 0.5s var(--ease);
@@ -108,12 +110,11 @@ button:focus-visible, a:focus-visible { outline: 1px solid var(--shu); outline-o
 .enter .go .jp { font: 500 22px var(--jp); letter-spacing: 0.3em; }
 .enter .go .en { font: italic 500 23px var(--en); }
 .enter .quiet { margin-top: 14px; font: 400 10px var(--mono); letter-spacing: 0.22em; text-transform: uppercase; color: var(--paper3); transition: color 0.4s; }
-.enter .quiet:hover { color: var(--paper); }
 .enter .gloss { margin: 30px 0 0; max-width: 34ch; font: italic 500 16px/1.5 var(--en); color: var(--paper3); }
 
 #load.leaving { background-color: rgba(12, 10, 8, 0); }
 #load.leaving .sheet { transform: translate(-50%, -38%) rotateX(64deg) scale(1.35); opacity: 0; }
-#load.leaving .titleblock, #load.leaving .enter { opacity: 0; transform: translateY(14px); }
+#load.leaving .titleblock, #load.leaving .enter { animation: none; opacity: 0; transform: translateY(14px); }
 #load.gone { display: none; }
 
 /* ------------------------------------------------------------------ chrome */

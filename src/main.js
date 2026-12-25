@@ -291,9 +291,17 @@ document.querySelector('#load svg')?.style.removeProperty('opacity');
 performance.mark('ready');
 if (direct) performance.mark('in');
 else {
-  const withSound = await ui.ready();
-  performance.mark('in');
-  if (withSound) sound.start();
+  const asked = await ui.ready();
+  if (asked) { performance.mark('in'); sound.start(); }
+  else { // the first thing a hand does here is what counts as going in; a click brings the sound, which a browser gives only to a click
+    const went = () => { if (!performance.getEntriesByName('in').length) performance.mark('in'); };
+    for (const k of ['wheel', 'touchmove']) addEventListener(k, went, { once: true, passive: true });
+    for (const k of ['pointerup', 'keydown']) addEventListener(k, function first(e) {
+      if (k === 'keydown' && /^(Control|Alt|Meta|Shift)$/.test(e.key)) return;
+      went(); removeEventListener(k, first);
+      if (!sound.ctx && !e.target.closest?.('.sound') && e.key?.toLowerCase() !== 'm') { sound.start(); ui.syncSound(); }
+    });
+  }
   ui.syncSound();
   await ui.open();
 }

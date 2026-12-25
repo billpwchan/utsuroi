@@ -56,10 +56,20 @@ export class UI {
     const go = $('div', 'enter');
     go.innerHTML = `
       <button class="go" type="button"><span class="jp">入る</span><span class="en">Enter</span></button>
-      <button class="quiet" type="button">or ${matchMedia('(pointer: coarse)').matches ? 'swipe up' : 'scroll'}, in silence</button>
+      <p class="quiet">with its sounds</p>
       <p class="gloss">${TITLE.gloss}</p>`;
     L.appendChild(go);
-    this.goEl = go;
+    // it can be asked for from the first second, anywhere on the sheet; the house then opens as soon as it stands
+    this.asked = false;
+    const ask = () => {
+      if (this.asked || this.colo) return;
+      this.asked = true;
+      go.classList.add('soon');
+      go.querySelector('.go').innerHTML = '<span class="jp">まもなく</span><span class="en">In a moment</span>';
+      go.querySelector('.quiet').textContent = 'the gate opens by itself';
+    };
+    L.addEventListener('click', (e) => { if (!e.target.closest('a, .colo-open')) ask(); });
+    addEventListener('keydown', (e) => { if (!this.opened && (e.code === 'Enter' || e.code === 'Space') && !e.target.closest?.('a, .colo-open')) { e.preventDefault(); ask(); } });
     this.loader = L;
     this.target = 0;
     this.shown = 0;
@@ -85,27 +95,15 @@ export class UI {
     requestAnimationFrame(step);
   }
 
-  // resolves with whether to start with sound
+  // the house opens by itself once it is here. Resolves with whether somebody has asked to go in, and so for its sound
   async ready() {
     if (this.shown < 1) await new Promise((r) => { this.onDrawn = r; this.progress(1); });
     await wait(350);
     this.loader.classList.add('ready');
-    return new Promise((res) => {
-      const off = new AbortController(), on = { signal: off.signal, passive: true };
-      const done = (sound) => { off.abort(); res(sound); };
-      addEventListener('keydown', (e) => {
-        if (this.colo) return;
-        if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); done(true); }
-        else if (e.code === 'ArrowDown' || e.code === 'PageDown') done(false);
-      }, { signal: off.signal });
-      this.goEl.querySelector('.go').addEventListener('click', () => done(true), on);
-      this.goEl.querySelector('.quiet').addEventListener('click', () => done(false), on);
-      // the walk is a scroll, so scrolling at the door goes in too
-      let y0 = null;
-      addEventListener('wheel', (e) => { if (!this.colo && e.deltaY > 3) done(false); }, on);
-      addEventListener('touchstart', (e) => { y0 = e.touches[0].clientY; }, on);
-      addEventListener('touchmove', (e) => { if (!this.colo && y0 !== null && y0 - e.touches[0].clientY > 24) done(false); }, on);
-    });
+    if (document.hidden) await new Promise((r) => document.addEventListener('visibilitychange', r, { once: true }));
+    await wait(this.asked ? 500 : 1500); // the garden shows through the sheet for a moment
+    while (this.colo) await wait(300); // somebody is reading who made what
+    return this.asked;
   }
 
   // straight into the walk, for tools and deep links

@@ -1,7 +1,7 @@
-// How heavy a world this visit opens on. On a phone or a slow line the maps come at half size (scripts/slim.mjs cuts
-// them during the build) and what only shows further along the walk arrives after the sheet has opened. A computer then
-// gets the full maps too (bringFull in assets.js); a quick line has them from the first frame.
-const FAST = 60e6 / 8; // bytes a second from which the whole world lands in about 20 s
+// How heavy a world this visit opens on. The maps come at half size (scripts/slim.mjs cuts them during the build) and
+// what only shows further along the walk arrives after the sheet has opened. A computer then gets the full maps too
+// (bringFull in assets.js); only the very quickest line has them from the first frame.
+const FAST = 400e6 / 8; // bytes a second from which the whole world lands in about 3 s
 const KEY = 'ut.line', PROBES = './assets/lm/probes.bin';
 const less = new Set(__SLIM__); // empty while developing: the light copies only exist in a build
 const kept = () => { try { return localStorage.getItem(KEY); } catch { return null; /* private window */ } };
