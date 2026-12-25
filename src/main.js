@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Pipeline } from './core/pipeline.js';
 import { U, lightmapVariant } from './core/shared.js';
-import { setAnisotropy, setRenderer, progress, loaded, bringLate, tex } from './core/assets.js';
+import { setAnisotropy, setRenderer, progress, loaded, bringLate, bringFull, tex } from './core/assets.js';
 import { timeLine, rememberLine } from './core/line.js';
 import { bakeVisibility } from './core/bake.js';
 import { lightmapMeshes, layoutLightmap, applyLightmap, updateLightmap } from './core/lightmap.js';
@@ -149,7 +149,7 @@ await loaded();
 clearInterval(loading);
 ui.progress(1);
 rememberLine();
-bringLate();
+bringLate().then(bringFull);
 
 const controls = (window.__ctl = new OrbitControls(camera, canvas));
 controls.target.set(-6, 1.5, 0);

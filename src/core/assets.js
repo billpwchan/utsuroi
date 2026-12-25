@@ -3,7 +3,7 @@
 // they are flipped when encoded, since a compressed texture cannot be flipped on upload.
 import * as THREE from 'three';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
-import { slow, slimUrl } from './line.js';
+import { slow, slimUrl, followUp, wholeWorldIsHere } from './line.js';
 
 const loader = new THREE.TextureLoader();
 let ktx2 = null;
@@ -15,7 +15,22 @@ const tick = () => { done++; if (done >= pending && settle) { settle(); settle =
 export const progress = { get value() { return pending ? done / pending : 1; } };
 // on a slow line the maps asked for as `late` wait until the sheet has opened; their stand-ins hold the place
 let waiting = [];
-export function bringLate() { const w = waiting; waiting = null; w?.forEach((go) => go()); }
+export function bringLate() { const w = waiting ?? []; waiting = null; return Promise.all(w.map((go) => go())); }
+// what came at half size, each with the way to bring its full map. On a computer they follow once the sheet has opened,
+// one at a time, into the same textures; phones keep the half size for their memory's sake
+const light = [];
+export async function bringFull() {
+  if (!followUp) return;
+  while (light.length) await light.shift()().catch((e) => console.warn('[ut] full map', e));
+  wholeWorldIsHere();
+  performance.mark('full');
+}
+// other pixels into a texture that materials already hold; it may be on the card at another size, which has to go first
+function refill(t, k, mips = k.mipmaps) {
+  if (t.mipmaps.length) t.dispose();
+  t.mipmaps = mips; t.image = k.image; t.format = k.format; t.type = k.type;
+  t.needsUpdate = true;
+}
 export const loaded = () => (done >= pending ? Promise.resolve() : new Promise((r) => { settle = r; }));
 
 export function setAnisotropy(a) { aniso = a; }
@@ -35,17 +50,19 @@ export function tex(path, srgb = false, repeat = true, flipY = true, levels = 0,
     const copies = [t];
     const clone = function () { const c = new THREE.CompressedTexture([], 0, 0).copy(this); c.clone = clone; copies.push(c); return c; };
     t.clone = clone;
-    const load = () => ktx2.load(slimUrl(path), (k) => {
+    const put = (k) => {
       // levels: keep only the first few mips (lightmap charts would bleed into each other further down)
       const mips = levels ? k.mipmaps.slice(0, levels) : k.mipmaps;
       for (const c of copies) {
-        c.mipmaps = mips; c.image = k.image; c.format = k.format; c.type = k.type;
         c.minFilter = mips.length > 1 ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
         c.generateMipmaps = false;
-        c.needsUpdate = true;
+        refill(c, k, mips);
       }
-      arrived();
-    }, undefined, () => { arrived(); console.warn('[ut] missing', path); });
+    };
+    const load = () => ktx2.loadAsync(slimUrl(path)).then((k) => {
+      put(k);
+      if (slimUrl(path) !== path) light.push(() => ktx2.loadAsync(path).then(put));
+    }).catch(() => console.warn('[ut] missing', path)).then(arrived);
     if (late) waiting.push(load);
     else load();
     t.flipY = false;
@@ -110,12 +127,23 @@ export async function loadGLB(name) {
   }
   pending++;
   try {
-    const g = await gltfLoader.loadAsync(slimUrl(`./assets/glb/${name}.glb`));
+    const url = `./assets/glb/${name}.glb`, g = await gltfLoader.loadAsync(slimUrl(url));
     g.scene.updateMatrixWorld(true);
+    if (slimUrl(url) !== url) {
+      const here = mapsOf(g.scene);
+      light.push(async () => { const full = mapsOf((await gltfLoader.loadAsync(url)).scene); here.forEach((t, i) => { if (full[i].image.width !== t.image.width) refill(t, full[i]); }); });
+    }
     return g.scene;
   } finally {
     tick();
   }
+}
+
+// the maps of a model, always in the same order for the same model
+function mapsOf(root) {
+  const out = new Set();
+  root.traverse((o) => { if (o.isMesh) for (const v of Object.values(o.material)) if (v?.isTexture) out.add(v); });
+  return [...out];
 }
 
 // every mesh of a loaded model as one geometry per material, in the model's own frame, with the maps it came with

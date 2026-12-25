@@ -1,12 +1,20 @@
-// How heavy a world this visit gets. On a phone or a slow line the maps come at half size (scripts/slim.mjs cuts
-// them during the build) and what only shows further along the walk arrives after the sheet has opened.
+// How heavy a world this visit opens on. On a phone or a slow line the maps come at half size (scripts/slim.mjs cuts
+// them during the build) and what only shows further along the walk arrives after the sheet has opened. A computer then
+// gets the full maps too (bringFull in assets.js); a quick line has them from the first frame.
 const FAST = 60e6 / 8; // bytes a second from which the whole world lands in about 20 s
 const KEY = 'ut.line', PROBES = './assets/lm/probes.bin';
 const less = new Set(__SLIM__); // empty while developing: the light copies only exist in a build
 const kept = () => { try { return localStorage.getItem(KEY); } catch { return null; /* private window */ } };
 const keep = (v) => { try { localStorage.setItem(KEY, v); } catch { /* timed again next visit */ } };
 
+const small = matchMedia('(pointer: coarse)').matches || navigator.connection?.saveData;
+
 export let slow = false;
+// a computer on a slow line opens on the light copies and gets the full ones while the visitor looks round
+export let followUp = false;
+// the next visit starts on the full maps if they are still in the browser's cache; the file that times the line then
+// comes from there too, at once, so it is timed again rather than trusted
+export const wholeWorldIsHere = () => keep('full');
 export const slimUrl = (url) => {
   const path = url.slice('./assets/'.length);
   return slow && less.has(path) ? url.replace(/\.(ktx2|glb)$/, '.s.$1') : url;
@@ -17,10 +25,14 @@ export const probeData = () => (probes ??= fetch(PROBES).then((r) => r.arrayBuff
 
 // times the first file everybody needs (3 MB) before the maps are asked for; a line seen before is not timed again
 export async function timeLine() {
+  slow = await isSlow();
+  followUp = slow && !small;
+}
+async function isSlow() {
   const asked = new URLSearchParams(location.search).get('line');
-  if (asked) { slow = asked === 'slow'; return; }
-  if (matchMedia('(pointer: coarse)').matches || navigator.connection?.saveData) { slow = true; return; }
-  if (kept()) { slow = kept() === 'slow'; return; }
+  if (asked) return asked === 'slow';
+  if (small) return true;
+  if (kept() && kept() !== 'full') return kept() === 'slow';
   let told;
   const verdict = new Promise((r) => { told = r; });
   probes = fetch(PROBES).then(async (res) => {
@@ -42,7 +54,7 @@ export async function timeLine() {
   });
   probes.catch(() => told(false));
   // a line that brings nothing at all for three seconds is slow whatever it does next
-  slow = await Promise.race([verdict, new Promise((r) => setTimeout(r, 3000, true))]);
+  return Promise.race([verdict, new Promise((r) => setTimeout(r, 3000, true))]);
 }
 
 // once everything is here: what the line really did, for the next visit. Files from the browser's own cache say nothing
