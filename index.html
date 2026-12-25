@@ -25,6 +25,28 @@
   #load .boot { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font: 400 18px 'Shippori Mincho B1', serif; letter-spacing: 0.4em; opacity: 0.5; }
 </style>
 <script>
+/* billpwchan.art only: from mainland China the straight line to the server in Tokyo is often better than the one through
+   Cloudflare's edge, and which it is changes by network and by hour. A page whose clock is set there asks both for the
+   same 150 KB picture, and whichever delivers it first brings everything that is fetched. */
+(function () {
+  var site = /^(\w+)\.billpwchan\.art$/.exec(location.hostname), ask = window.fetch, zone = '';
+  try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) {}
+  if (!site || !/^Asia\/(Shanghai|Urumqi|Chongqing|Harbin)$/.test(zone) || typeof Promise.any !== 'function') return;
+  var straight = 'https://' + site[1] + '-jp.billpwchan.art';
+  var race = Promise.any([location.origin, straight].map(function (host) {
+    return ask(host + '/og.jpg', { cache: 'no-store', credentials: 'omit' }).then(function (r) { if (!r.ok) throw r.status; return r.arrayBuffer(); }).then(function () { return host; });
+  })).catch(function () { return location.origin; }).then(function (host) { window.__line = host === straight ? 'tokyo' : 'edge'; return host; });
+  window.fetch = function (what, how) {
+    var url = new URL(what.url || what, location.href), method = (how && how.method) || what.method || 'GET';
+    if (url.origin !== location.origin || method !== 'GET' || !/^\/(assets|models|district|tex|basis)\//.test(url.pathname)) return ask(what, how);
+    return race.then(function (host) {
+      if (host !== straight) return ask(what, how);
+      return ask(straight + url.pathname + url.search, { credentials: 'omit' }).catch(function () { return ask(url.href, how); });
+    });
+  };
+})();
+</script>
+<script>
 /* billpwchan.art only: whether a visit reached the scene, how long that took, and how smoothly it ran. No cookie, no
    id, no address: the server keeps a line saying "Windows, Intel, Germany, 40 Mbps, in after 9 s, 41 fps" and nothing about who. */
 (function () {
@@ -67,7 +89,7 @@
   var end = function () {
     if (sent++) return;
     var bad = performance.getEntriesByName('failed')[0];
-    send('end', '&ready=' + at('ready') + '&in=' + at('in') + '&fps=' + fps + '&left=' + Math.round(performance.now() / 1000) + '&gpu=' + gpu() + '&net=' + net() + short() + '&err=' + encodeURIComponent(bad ? String(bad.detail).slice(0, 140) : err));
+    send('end', '&ready=' + at('ready') + '&in=' + at('in') + '&fps=' + fps + '&left=' + Math.round(performance.now() / 1000) + '&gpu=' + gpu() + '&via=' + (window.__line || '') + '&net=' + net() + short() + '&err=' + encodeURIComponent(bad ? String(bad.detail).slice(0, 140) : err));
   };
   addEventListener('visibilitychange', function () { if (document.hidden) end(); });
   addEventListener('pagehide', end);
