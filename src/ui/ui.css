@@ -44,6 +44,15 @@ button:focus-visible, a:focus-visible { outline: 1px solid var(--shu); outline-o
   content: ''; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(ellipse 70% 60% at 50% 45%, rgba(241, 235, 224, 0.035), transparent 70%);
 }
+/* the drawing is finished: the dawn it was drawn for comes up behind the sheet, and the way in can be seen */
+#load.ready { background-color: rgba(12, 10, 8, 0.1); } /* the garden before dawn is dark enough by itself */
+#load.ready .sheet { opacity: 0.62; }
+#load::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity 1.5s var(--ease) 0.15s;
+  background: linear-gradient(to top, rgba(12, 10, 8, 0.78), rgba(12, 10, 8, 0.42) 30%, transparent 62%);
+}
+#load.ready::after { opacity: 1; }
+#load.leaving::after { opacity: 0; }
 #load .boot { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font: 400 18px var(--jp); letter-spacing: 0.4em; opacity: 0.5; }
 #load .sheet {
   position: absolute; left: 50%; top: 41%; width: min(70vw, 112vh); transform: translate(-50%, -50%);

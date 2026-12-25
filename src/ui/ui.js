@@ -56,7 +56,7 @@ export class UI {
     const go = $('div', 'enter');
     go.innerHTML = `
       <button class="go" type="button"><span class="jp">入る</span><span class="en">Enter</span></button>
-      <button class="quiet" type="button">or enter in silence</button>
+      <button class="quiet" type="button">or ${matchMedia('(pointer: coarse)').matches ? 'swipe up' : 'scroll'}, in silence</button>
       <p class="gloss">${TITLE.gloss}</p>`;
     L.appendChild(go);
     this.goEl = go;
@@ -91,11 +91,20 @@ export class UI {
     await wait(350);
     this.loader.classList.add('ready');
     return new Promise((res) => {
-      const done = (sound) => { removeEventListener('keydown', key); res(sound); };
-      const key = (e) => { if (!this.colo && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); done(true); } };
-      this.goEl.querySelector('.go').addEventListener('click', () => done(true), { once: true });
-      this.goEl.querySelector('.quiet').addEventListener('click', () => done(false), { once: true });
-      addEventListener('keydown', key);
+      const off = new AbortController(), on = { signal: off.signal, passive: true };
+      const done = (sound) => { off.abort(); res(sound); };
+      addEventListener('keydown', (e) => {
+        if (this.colo) return;
+        if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); done(true); }
+        else if (e.code === 'ArrowDown' || e.code === 'PageDown') done(false);
+      }, { signal: off.signal });
+      this.goEl.querySelector('.go').addEventListener('click', () => done(true), on);
+      this.goEl.querySelector('.quiet').addEventListener('click', () => done(false), on);
+      // the walk is a scroll, so scrolling at the door goes in too
+      let y0 = null;
+      addEventListener('wheel', (e) => { if (!this.colo && e.deltaY > 3) done(false); }, on);
+      addEventListener('touchstart', (e) => { y0 = e.touches[0].clientY; }, on);
+      addEventListener('touchmove', (e) => { if (!this.colo && y0 !== null && y0 - e.touches[0].clientY > 24) done(false); }, on);
     });
   }
 
