@@ -20,6 +20,8 @@ import { Sound } from './audio/sound.js';
 import { UI } from './ui/ui.js';
 import { sorry } from './core/sorry.js';
 
+if (window.__soft) await new Promise(() => {}); // index.html plays a film instead (public/film/soft.js)
+
 const params = new URLSearchParams(location.search);
 // tools and deep links go straight in; everyone else sees the plan draw itself while the world loads
 const direct = params.has('skip') || params.has('orbit') || params.has('stop');
