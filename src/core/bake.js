@@ -33,7 +33,17 @@ const DEPTH_FRAG = /* glsl */ `
     gl_FragColor = vec4(vD, 0.0, 0.0, 1.0);
   }`;
 
-export function bakeVisibility(renderer, roots, opts) {
+// resolves once the card has drawn all it was given, without holding the page's thread
+export const drawn = (renderer) => new Promise((done) => {
+  const gl = renderer.getContext(), sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), c = new MessageChannel();
+  gl.flush();
+  c.port1.onmessage = () => {
+    if (gl.isContextLost() || gl.clientWaitSync(sync, 0, 0) !== gl.TIMEOUT_EXPIRED) { gl.deleteSync(sync); done(); } else c.port2.postMessage(0);
+  };
+  c.port2.postMessage(0);
+});
+
+export async function bakeVisibility(renderer, roots, opts) {
   // packed: sky and ground in one texture, sky in the lower half of its depth, for a volume that must cost one sampler
   const { min, max, voxel = 0.25, dirs = 128, batch = 16, mapSize = 1024, packed = false } = opts;
   const size = new THREE.Vector3().subVectors(max, min);
@@ -152,6 +162,7 @@ export function bakeVisibility(renderer, roots, opts) {
   if (!packed) for (let z = 0; z < nz; z++) { renderer.setRenderTarget(gndRT, z); renderer.clear(true, false, false); }
 
   for (let b0 = 0; b0 < dirs; b0 += batch) {
+    if (b0) await drawn(renderer); // on a slow card the whole bake takes seconds: the plan goes on drawing, and Windows sees no hung driver
     const count = Math.min(batch, dirs - b0);
     for (let k = 0; k < count; k++) {
       const w = D[b0 + k];

@@ -157,9 +157,9 @@
   addEventListener('error', function (e) { note(e.message || (e.target && e.target.src) || 'error'); }, true);
   addEventListener('unhandledrejection', function (e) { note((e.reason && e.reason.message) || e.reason); });
   send('start');
-  /* frames over ten seconds in the scene, once it has had five to settle */
+  /* frames over ten seconds in the scene, once it has had five to settle: also for somebody who only looks */
   var tick = function (t) {
-    var i = performance.getEntriesByName('in')[0];
+    var i = performance.getEntriesByName('live')[0];
     if (i && !document.hidden && t > i.startTime + 5000) { if (!from) from = t; else frames++; if (t - from > 10000) { fps = Math.round(frames / (t - from) * 1000); return; } }
     if (document.hidden) from = frames = 0;
     requestAnimationFrame(tick);
@@ -188,7 +188,7 @@
   var end = function () {
     if (sent++) return;
     var bad = performance.getEntriesByName('failed')[0];
-    send('end', '&ready=' + at('ready') + '&in=' + at('in') + '&fps=' + fps + '&left=' + Math.round(performance.now() / 1000) + '&gpu=' + gpu() + '&via=' + (window.__line || '') + '&net=' + net() + short() + '&err=' + encodeURIComponent(bad ? String(bad.detail).slice(0, 140) : err));
+    send('end', '&ready=' + at('ready') + '&in=' + at('in') + '&ms=' + Math.round(window.__ms || 0) + '&fps=' + fps + '&down=' + at('down') + '&built=' + at('built') + '&left=' + Math.round(performance.now() / 1000) + '&gpu=' + gpu() + '&via=' + (window.__line || '') + '&net=' + net() + short() + '&err=' + encodeURIComponent(bad ? String(bad.detail).slice(0, 140) : err));
   };
   addEventListener('visibilitychange', function () { if (document.hidden) end(); });
   addEventListener('pagehide', end);

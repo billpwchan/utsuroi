@@ -5,7 +5,8 @@ import { Pipeline } from './core/pipeline.js';
 import { U, lightmapVariant } from './core/shared.js';
 import { setAnisotropy, setRenderer, progress, loaded, bringLate, bringFull, tex } from './core/assets.js';
 import { timeLine, rememberLine } from './core/line.js';
-import { bakeVisibility } from './core/bake.js';
+import { bakeVisibility, drawn } from './core/bake.js';
+import { FullScreen } from './core/post.js';
 import { lightmapMeshes, layoutLightmap, applyLightmap, updateLightmap } from './core/lightmap.js';
 import { Environment } from './env/environment.js';
 import { Sky, makeSkyFx } from './env/sky.js';
@@ -132,7 +133,7 @@ function setLamps(on) {
 
 // bake visibility
 const t0 = performance.now();
-const vis = bakeVisibility(renderer, [house.group, garden.rocks, garden.trees, garden.shrubs, garden.structures.group], { min: new THREE.Vector3(-34, -1.0, -17), max: new THREE.Vector3(28, 10.0, 22), voxel: 0.25, dirs: 128 });
+const vis = await bakeVisibility(renderer, [house.group, garden.rocks, garden.trees, garden.shrubs, garden.structures.group], { min: new THREE.Vector3(-34, -1.0, -17), max: new THREE.Vector3(28, 10.0, 22), voxel: 0.25, dirs: 128 });
 console.log('[ut] bake', (performance.now() - t0).toFixed(0), 'ms', vis.dims);
 U.tVisSky.value = vis.sky;
 U.tVisGnd.value = vis.gnd;
@@ -140,7 +141,7 @@ U.uVolMin.value.copy(vis.min);
 U.uVolInv.value.set(1 / vis.size.x, 1 / vis.size.y, 1 / vis.size.z);
 // the woods round the property, coarser: their trunks stand in their own canopy's shade
 const t1 = performance.now();
-const visOut = bakeVisibility(renderer, [house.group, garden.trees, garden.far, garden.structures.group], { min: new THREE.Vector3(-110, -2, -95), max: new THREE.Vector3(100, 32, 110), voxel: 1.25, dirs: 96, packed: true });
+const visOut = await bakeVisibility(renderer, [house.group, garden.trees, garden.far, garden.structures.group], { min: new THREE.Vector3(-110, -2, -95), max: new THREE.Vector3(100, 32, 110), voxel: 1.25, dirs: 96, packed: true });
 console.log('[ut] bake outer', (performance.now() - t1).toFixed(0), 'ms', visOut.dims);
 U.tVisOut.value = visOut.sky;
 U.uVolOutMin.value.set(visOut.min.x, visOut.min.y, visOut.min.z, visOut.dims[2]);
@@ -149,9 +150,10 @@ const lm = params.has('nolm') ? null : await applyLightmap(lmMeshes, lmLayout, {
 // the sheet stays up until every map has arrived, so nothing is revealed half-textured
 await loaded();
 clearInterval(loading);
-ui.progress(1);
+ui.progress(0.9);
+performance.mark('down');
 rememberLine();
-bringLate().then(bringFull);
+const late = bringLate();
 
 const controls = (window.__ctl = new OrbitControls(camera, canvas));
 controls.target.set(-6, 1.5, 0);
@@ -202,10 +204,10 @@ addEventListener('keydown', (e) => {
 let captureReq = null;
 ui.attach({ env, journey, camera, STOPS, sound, capture: () => new Promise((res) => { captureReq = res; }) });
 
-let last = performance.now();
+let last = performance.now(), warming = true;
 const clock = { t: 0 };
 const _c = new THREE.Vector3(), _c2 = new THREE.Vector3();
-function frame(now) {
+function draw(now) {
   // freeze: time stands still, for comparing two renders of one moment
   const dt = dbg.freeze ? 0 : Math.max(0, Math.min(0.1, (now - last) / 1000));
   last = now;
@@ -252,7 +254,7 @@ function frame(now) {
   pondFrustum.setFromProjectionMatrix(pondPV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   pipe.render(scene, camera, {
     shadow: true,
-    reflect: pondFrustum.intersectsObject(garden.water.mesh),
+    reflect: warming || pondFrustum.intersectsObject(garden.water.mesh),
     water: [garden.water],
     moving: true,
     dt,
@@ -268,6 +270,10 @@ function frame(now) {
     captureReq(c);
     captureReq = null;
   }
+  return dt;
+}
+function frame(now) {
+  const dt = draw(now);
   pipe.govern(dt * 1000);
   if (sound.on) {
     camera.getWorldDirection(_c2);
@@ -284,7 +290,58 @@ const soundState = { x: 0, z: 0, yaw: 0, hours: 6, season: U.uSeason.value, nigh
 window.__ut = { props, pipe, scene, camera, env, house, garden, controls, sky, U, THREE, journey, STOPS, ui, sound, particles, lm, lmMeshes };
 // dev: the offline light bake's input (scripts/lightmap/export.mjs)
 if (import.meta.env.DEV) window.__ut.bakeExport = async () => (await import('./dev/lmexport.js')).exportBake({ house, garden, lmMeshes, layout: lmLayout, lamps });
-// the world renders behind the sheet from here on, so every shader is warm before it is revealed
+// Every shader is built before the sheet lifts. All of them met in the first frame froze the page for seconds just as
+// the house was to appear, longest on Windows. So: what the frame would draw full-screen is noted instead of drawn, all
+// programs are compiled off the page's thread, and then each material is drawn for the first time, a few to a frame,
+// because Direct3D finishes a shader only at its first draw.
+async function warmUp() {
+  const next = () => new Promise((r) => { const go = () => { clearTimeout(t); cancelAnimationFrame(f); r(); }, t = setTimeout(go, 120), f = requestAnimationFrame(go); });
+  const things = new Map();
+  scene.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine) && o.material) { const k = [o.material].flat()[0]; things.set(k, [...(things.get(k) || []), { o, mask: o.layers.mask, cull: o.frustumCulled }]); } });
+  const show = (l, on) => { for (const { o, mask } of l) { o.layers.mask = on ? mask : 0; if (on) o.frustumCulled = false; } };
+  const all = [...things.values()], passes = [], full = FullScreen.prototype.render;
+  all.forEach((l) => show(l, false));
+  FullScreen.prototype.render = function (r, m, t) { passes.push([this, m, t]); };
+  try { draw(performance.now()); } finally { FullScreen.prototype.render = full; }
+  const jobs = passes.map(([fs, m, t]) => { fs.mesh.material = m; renderer.setRenderTarget(t); return renderer.compileAsync(fs.mesh, fs.camera); });
+  renderer.setRenderTarget(pipe.rtOpaque);
+  jobs.push(renderer.compileAsync(scene, camera));
+  renderer.setRenderTarget(null);
+  await Promise.all(jobs);
+  performance.mark('built');
+  lastEnvHour = -99;
+  const low = pipe.minScale, few = Math.ceil(all.length / 24);
+  if (!pipe.lockScale) pipe.setScale(low); // small pictures: a slow card draws two dozen of them here
+  for (let i = 0; i < all.length; i += few) {
+    const some = all.slice(i, i + few);
+    some.forEach((l) => show(l, true));
+    draw(performance.now());
+    some.forEach((l) => show(l, false));
+    await drawn(renderer);
+    ui.progress(0.9 + (0.1 * i) / all.length);
+    await next();
+  }
+  for (const l of all) for (const { o, mask, cull } of l) { o.layers.mask = mask; o.frustumCulled = cull; }
+  sunFar.shadow.needsUpdate = true;
+  lastEnvHour = -99;
+  pipe.post.expPrimed = false;
+  warming = false;
+  // the first view, timed on the card itself at two sizes, which tells what goes by the pixel: the walk opens at a
+  // sharpness this machine can keep up with, and one that is short of something else keeps its full one
+  if (pipe.lockScale) return;
+  const time = async (n) => { let best = 1e9; for (let i = 0; i < n; i++) { const a = performance.now(); draw(a); await drawn(renderer); best = Math.min(best, performance.now() - a); } return best; };
+  const least = window.__ms = await time(3);
+  if (least > 40) return;
+  pipe.setScale(1);
+  const whole = window.__ms = await time(3);
+  if (whole < 16) return;
+  const fill = Math.max(0.5, (whole - least) / (1 - low * low)), still = Math.max(0, least - fill * low * low);
+  pipe.setScale(Math.sqrt(Math.max(13 - still, still * 0.3) / fill));
+}
+await warmUp();
+ui.progress(1);
+late.then(bringFull);
+// the world renders behind the sheet from here on
 requestAnimationFrame(frame);
 document.getElementById('sorry')?.remove();
 document.querySelector('#load svg')?.style.removeProperty('opacity');
@@ -305,3 +362,4 @@ else {
   ui.syncSound();
   await ui.open();
 }
+performance.mark('live');
