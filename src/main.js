@@ -207,7 +207,7 @@ const clock = { t: 0 };
 const _c = new THREE.Vector3(), _c2 = new THREE.Vector3();
 function frame(now) {
   // freeze: time stands still, for comparing two renders of one moment
-  const dt = dbg.freeze ? 0 : Math.min(0.1, (now - last) / 1000);
+  const dt = dbg.freeze ? 0 : Math.max(0, Math.min(0.1, (now - last) / 1000));
   last = now;
   clock.t += dt;
   U.uTime.value = clock.t;
